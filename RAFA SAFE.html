@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tracker Tabungan Saya</title>
+
+  <!-- Bootstrap & Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
+
+  <style>
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      font-family: system-ui, sans-serif;
+    }
+
+    .card {
+      border: none;
+      border-radius: 15px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+    }
+
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .summary-card {
+      background: #fff;
+      text-align: center;
+      padding: 1.5rem;
+      border-radius: 15px;
+      transition: transform 0.3s;
+    }
+
+    .summary-card:hover {
+      transform: translateY(-5px);
+    }
+
+    .summary-card.total {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+    }
+
+    .summary-card.saved {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+      color: white;
+    }
+
+    .summary-card.pending {
+      background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+      color: white;
+    }
+
+    .stars-progress {
+      font-size: 2rem;
+      margin: 1rem 0;
+      transition: all 0.5s;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeIn 0.3s;
+    }
+
+    .modal-content-custom {
+      background: white;
+      padding: 3rem;
+      border-radius: 20px;
+      text-align: center;
+      max-width: 500px;
+      max-height: 90vh;
+      overflow-y: auto;
+      animation: scaleIn 0.5s;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes scaleIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .savings-tabs {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 0.75rem 1.5rem;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      background: white;
+      cursor: pointer;
+      transition: all 0.3s;
+      font-weight: 600;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border-color: #764ba2;
+    }
+
+    .tab-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+
+    .tab-btn:focus {
+      outline: 3px solid #667eea;
+      outline-offset: 2px;
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 0.5rem;
+      margin-top: 1rem;
+    }
+
+    @media (max-width: 576px) {
+      .calendar-grid {
+        gap: 0.25rem;
+      }
+    }
+
+    .calendar-day {
+      aspect-ratio: 1;
+      border: 2px solid #e0e0e0;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      cursor: pointer;
+      background: white;
+      transition: all 0.3s;
+      font-size: 0.9rem;
+      position: relative;
+    }
+
+    @media (max-width: 576px) {
+      .calendar-day {
+        font-size: 0.75rem;
+      }
+    }
+
+    .calendar-day:hover:not(.empty) {
+      transform: scale(1.1);
+      box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+
+    .calendar-day.saved {
+      background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+      color: white;
+      border: none;
+    }
+
+    .calendar-day.missed {
+      background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+      color: white;
+      border: none;
+    }
+
+    .calendar-day.future {
+      background: #f8f9fa;
+      cursor: default;
+      opacity: 0.6;
+    }
+
+    .calendar-day.empty {
+      background: transparent;
+      border: none;
+      cursor: default;
+    }
+
+    .calendar-day-amount {
+      font-size: 0.7rem;
+      font-weight: 600;
+      margin-top: 0.2rem;
+    }
+
+    .history-item {
+      background: #f8f9fa;
+      border-radius: 10px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.3s;
+    }
+
+    .history-item:hover {
+      background: #e9ecef;
+      transform: translateX(5px);
+    }
+
+    .history-amount {
+      font-weight: 700;
+      color: #667eea;
+    }
+
+    .btn-delete {
+      background: #eb3349;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0.4rem 0.8rem;
+      transition: all 0.3s;
+      cursor: pointer;
+    }
+
+    .btn-delete:hover {
+      background: #d62839;
+      transform: scale(1.05);
+    }
+
+    .btn-delete:focus {
+      outline: 3px solid #eb3349;
+      outline-offset: 2px;
+    }
+
+    .alert-custom {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      z-index: 10000;
+      min-width: 300px;
+      animation: slideIn 0.3s;
+    }
+
+    @keyframes slideIn {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+
+    .progress-bar-custom {
+      height: 8px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 1rem;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      background: white;
+      transition: width 0.5s;
+      border-radius: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .summary-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .modal-content-custom {
+        padding: 2rem 1.5rem;
+        margin: 1rem;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container py-5">
+    <div class="text-center text-white mb-5">
+      <h1>💰 Tracker Tabungan Saya</h1>
+      <p>Catat dan pantau tabungan Anda setiap hari</p>
+    </div>
+
+    <!-- Tabs untuk Multiple Savings -->
+    <div class="card mb-3">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div class="savings-tabs flex-grow-1" id="savings-tabs"></div>
+          <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-danger btn-sm" onclick="deleteCurrentGoal()" id="delete-goal-btn" style="display: none;" aria-label="Hapus tabungan saat ini">
+              <i class="bi bi-trash me-1"></i>Hapus
+            </button>
+            <button class="btn btn-success btn-sm" onclick="exportData()" aria-label="Export data">
+              <i class="bi bi-download me-1"></i>Export
+            </button>
+            <button class="btn btn-primary" onclick="addNewSavingsGoal()" aria-label="Tambah tabungan baru">
+              <i class="bi bi-plus-circle me-2"></i>Tambah Baru
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div class="summary-cards">
+      <div class="summary-card total">
+        <i class="bi bi-wallet2 fs-2"></i>
+        <h3 id="total-amount">Rp 0</h3>
+        <p>Total Tabungan</p>
+        <div class="stars-progress" id="stars-display" aria-label="Progress bintang"></div>
+        <div class="progress-bar-custom">
+          <div class="progress-bar-fill" id="progress-bar" style="width: 0%"></div>
+        </div>
+        <p id="progress-text" style="font-size: 0.9rem; margin-top: 0.5rem;"></p>
+      </div>
+      <div class="summary-card saved">
+        <i class="bi bi-check-circle fs-2"></i>
+        <h3 id="saved-count">0</h3>
+        <p>Hari Menabung</p>
+      </div>
+      <div class="summary-card pending">
+        <i class="bi bi-bullseye fs-2"></i>
+        <h3 id="target-amount">Rp 0</h3>
+        <p>Target Tabungan</p>
+        <p id="remaining-amount" style="font-size: 0.9rem; margin-top: 0.5rem;"></p>
+      </div>
+    </div>
+
+    <!-- Calendar -->
+    <div class="card mb-4">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <button class="btn btn-outline-primary" id="prev-month" aria-label="Bulan sebelumnya">
+          <i class="bi bi-chevron-left"></i>
+        </button>
+        <h5 id="current-month" class="m-0">Januari 2025</h5>
+        <button class="btn btn-outline-primary" id="next-month" aria-label="Bulan berikutnya">
+          <i class="bi bi-chevron-right"></i>
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="d-flex justify-content-around mb-3 small">
+          <span><strong>Min</strong></span>
+          <span><strong>Sen</strong></span>
+          <span><strong>Sel</strong></span>
+          <span><strong>Rab</strong></span>
+          <span><strong>Kam</strong></span>
+          <span><strong>Jum</strong></span>
+          <span><strong>Sab</strong></span>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+      </div>
+    </div>
+
+    <!-- Form -->
+    <div class="card mb-4">
+      <div class="card-header bg-white">
+        <h5><i class="bi bi-plus-circle me-2"></i>Tambah Tabungan Harian</h5>
+      </div>
+      <div class="card-body">
+        <form id="savings-form">
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="form-label" for="amount">Jumlah (Rp)</label>
+              <input type="number" id="amount" class="form-control" placeholder="50000" required min="1" max="999999999">
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label" for="date">Tanggal</label>
+              <input type="date" id="date" class="form-control" required>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label" for="source">Sumber Uang</label>
+              <input type="text" id="source" class="form-control" placeholder="Gaji, Uang Saku" required maxlength="50">
+            </div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="notes">Catatan (opsional)</label>
+            <textarea id="notes" class="form-control" rows="2" placeholder="Tambah catatan..." maxlength="200"></textarea>
+          </div>
+          <div class="text-end">
+            <button class="btn btn-primary" type="submit">
+              <i class="bi bi-save me-2"></i>Simpan Tabungan
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between align-items-center">
+        <h5 class="m-0"><i class="bi bi-clock-history me-2"></i>Riwayat Tabungan</h5>
+        <button class="btn btn-sm btn-outline-secondary" onclick="toggleHistorySort()" id="sort-btn">
+          <i class="bi bi-sort-down"></i> Terbaru
+        </button>
+      </div>
+      <div class="card-body">
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alert Container -->
+  <div id="alert-container"></div>
+
+  <!-- Modal Animasi -->
+  <div id="result-modal" style="display: none;"></div>
+
+  <!-- Modal Setup Awal -->
+  <div id="initial-setup-modal" class="modal-overlay" style="display: none;">
+    <div class="modal-content-custom">
+      <h2>🎯 Selamat Datang!</h2>
+      <p>Mari mulai perjalanan menabung Anda</p>
+      <form id="initial-setup-form">
+        <div class="mb-3">
+          <label class="form-label fw-bold" for="initial-goal">Tujuan Menabung</label>
+          <input type="text" id="initial-goal" class="form-control" placeholder="Contoh: Beli Laptop" required maxlength="50">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold" for="initial-target">Target Jumlah (Rp)</label>
+          <input type="number" id="initial-target" class="form-control" placeholder="5000000" required min="1" max="999999999">
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg">
+          <i class="bi bi-rocket me-2"></i>Mulai Menabung
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // State Management (In-Memory)
+    const AppState = {
+      monthNames: ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"],
+      savingsGoals: [],
+      currentGoalIndex: 0,
+      currentMonth: new Date().getMonth(),
+      currentYear: new Date().getFullYear(),
+      sortDescending: true,
+
+      init() {
+        this.loadFromStorage();
+        document.getElementById("date").value = new Date().toISOString().split("T")[0];
+              },
+
+      loadFromStorage() {
+        try {
+          const saved = localStorage.getItem("savingsGoals");
+          if (saved) {
+            this.savingsGoals = JSON.parse(saved);
+            this.currentGoalIndex = parseInt(localStorage.getItem("currentGoalIndex")) || 0;
+          }
+        } catch (e) {
+          console.error("Error loading data:", e);
+          this.savingsGoals = [];
+        }
+      },
+
+      saveToStorage() {
+        try {
+          localStorage.setItem("savingsGoals", JSON.stringify(this.savingsGoals));
+          localStorage.setItem("currentGoalIndex", this.currentGoalIndex);
+        } catch (e) {
+          console.error("Error saving data:", e);
+          showAlert("Gagal menyimpan data", "danger");
+        }
+      },
+
+      getCurrentGoal() {
+        return this.savingsGoals[this.currentGoalIndex];
+      }
+    };
+
+    // Utility Functions
+    function showAlert(message, type = "success") {
+      const container = document.getElementById("alert-container");
+      const alertId = Date.now();
+      const alert = document.createElement("div");
+      alert.className = `alert alert-${type} alert-custom alert-dismissible fade show`;
+      alert.innerHTML = `
+        ${message}
+        <button type="button" class="btn-close" onclick="this.parentElement.remove()"></button>
+      `;
+      container.appendChild(alert);
+      
+      setTimeout(() => alert.remove(), 5000);
+    }
+
+    function sanitizeInput(input) {
+      const div = document.createElement('div');
+      div.textContent = input;
+      return div.innerHTML;
+    }
+
+    // Setup awal
+    window.onload = () => {
+      AppState.init();
+      
+      if (AppState.savingsGoals.length === 0) {
+        document.getElementById("initial-setup-modal").style.display = "flex";
+      } else {
+        updateAll();
+      }
+    };
+
+    document.getElementById("initial-setup-modal").addEventListener("click", (e) => {
+      if (e.target.id === "initial-setup-modal") {
+        e.preventDefault();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeModal();
+      }
+    });
+
+    document.getElementById("initial-setup-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const goal = sanitizeInput(document.getElementById("initial-goal").value.trim());
+      const target = parseInt(document.getElementById("initial-target").value);
+      
+      if (!goal || target <= 0) {
+        showAlert("Data tidak valid", "danger");
+        return;
+      }
+      
+      AppState.savingsGoals.push({
+        id: Date.now(),
+        goal: goal,
+        target: target,
+        savings: []
+      });
+      
+      AppState.saveToStorage();
+      document.getElementById("initial-setup-modal").style.display = "none";
+      showAlert(`Tujuan "${goal}" berhasil dibuat!`, "success");
+      updateAll();
+    });
+
+    function addNewSavingsGoal() {
+      const goal = prompt("Tujuan menabung baru (maks 50 karakter):");
+      if (!goal || goal.trim() === "") return;
+      
+      const trimmedGoal = goal.trim().substring(0, 50);
+      const target = parseInt(prompt("Target jumlah (Rp):"));
+      
+      if (!target || target <= 0 || target > 999999999) {
+        showAlert("Target tidak valid", "danger");
+        return;
+      }
+
+      AppState.savingsGoals.push({
+        id: Date.now(),
+        goal: sanitizeInput(trimmedGoal),
+        target: target,
+        savings: []
+      });
+
+      AppState.currentGoalIndex = AppState.savingsGoals.length - 1;
+      AppState.saveToStorage();
+      showAlert(`Tujuan "${trimmedGoal}" berhasil ditambahkan!`, "success");
+      updateAll();
+    }
+
+    function deleteCurrentGoal() {
+      if (AppState.savingsGoals.length === 0) return;
+      
+      const currentGoal = AppState.getCurrentGoal();
+      const confirmDelete = confirm(`❗ PERHATIAN\n\nAnda akan menghapus tujuan tabungan:\n"${currentGoal.goal}"\n\nTotal: Rp ${currentGoal.savings.reduce((s,i)=>s+i.amount,0).toLocaleString("id-ID")}\nJumlah transaksi: ${currentGoal.savings.length}\n\nSemua data akan hilang PERMANEN!\n\nLanjutkan?`);
+      
+      if (!confirmDelete) return;
+
+      AppState.savingsGoals.splice(AppState.currentGoalIndex, 1);
+      
+      if (AppState.savingsGoals.length === 0) {
+        AppState.currentGoalIndex = 0;
+        AppState.saveToStorage();
+        document.getElementById("initial-setup-modal").style.display = "flex";
+      } else {
+        if (AppState.currentGoalIndex >= AppState.savingsGoals.length) {
+          AppState.currentGoalIndex = AppState.savingsGoals.length - 1;
+        }
+        AppState.saveToStorage();
+        showAlert("Tujuan tabungan berhasil dihapus", "warning");
+        updateAll();
+      }
+    }
+
+    function switchGoal(index) {
+      AppState.currentGoalIndex = index;
+      AppState.saveToStorage();
+      updateAll();
+    }
+
+    function renderTabs() {
+      const tabs = document.getElementById("savings-tabs");
+      tabs.innerHTML = AppState.savingsGoals.map((g, i) => 
+        `<button class="tab-btn ${i === AppState.currentGoalIndex ? 'active' : ''}" 
+                onclick="switchGoal(${i})"
+                aria-label="Tabungan ${g.goal}"
+                tabindex="0">
+          ${g.goal}
+        </button>`
+      ).join("");
+    }
+
+    document.getElementById("savings-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const amount = parseInt(document.getElementById("amount").value);
+      const date = document.getElementById("date").value;
+      const source = sanitizeInput(document.getElementById("source").value.trim());
+      const notes = sanitizeInput(document.getElementById("notes").value.trim());
+
+      if (AppState.savingsGoals.length === 0) {
+        showAlert("Silakan buat tujuan tabungan terlebih dahulu!", "danger");
+        return;
+      }
+
+      if (amount <= 0 || amount > 999999999) {
+        showAlert("Jumlah tidak valid (1 - 999.999.999)", "danger");
+        return;
+      }
+
+      const selectedDate = new Date(date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+const currentGoal = AppState.getCurrentGoal();
+      const existingEntry = currentGoal.savings.find(s => s.date === date);
+      
+      if (existingEntry) {
+        const confirmUpdate = confirm(`Sudah ada tabungan di tanggal ini (Rp ${existingEntry.amount.toLocaleString("id-ID")}).\n\nTambahkan ke tanggal yang sama?`);
+        if (!confirmUpdate) return;
+      }
+
+      currentGoal.savings.push({ 
+        id: Date.now(), 
+        amount, 
+        date, 
+        source,
+        notes,
+        createdAt: new Date().toISOString()
+      });
+
+      AppState.saveToStorage();
+      e.target.reset();
+      document.getElementById("date").value = new Date().toISOString().split("T")[0];
+      
+      showAlert(`Berhasil menabung Rp ${amount.toLocaleString("id-ID")}!`, "success");
+      checkGoalCompletion();
+      updateAll();
+    });
+
+    function checkGoalCompletion() {
+      const currentGoal = AppState.getCurrentGoal();
+      const total = currentGoal.savings.reduce((sum, s) => sum + s.amount, 0);
+      const target = currentGoal.target;
+      const percentage = (total / target) * 100;
+
+      let modal = document.getElementById("result-modal");
+      
+      if (total >= target && percentage >= 100) {
+        modal.innerHTML = `
+          <div class="modal-overlay" onclick="closeModal()">
+            <div class="modal-content-custom" onclick="event.stopPropagation()">
+              <div style="font-size: 5rem;">🎉</div>
+              <h1 style="color: #11998e;">Selamat!</h1>
+              <h3>Target "${currentGoal.goal}" Tercapai!</h3>
+              <div style="font-size: 3rem; margin: 1rem 0;">⭐⭐⭐⭐⭐</div>
+              <p style="font-size: 1.2rem; margin: 1rem 0;">
+                Rp ${total.toLocaleString("id-ID")} / Rp ${target.toLocaleString("id-ID")}
+              </p>
+              <p style="color: #666;">Anda berhasil mencapai tujuan tabungan Anda!</p>
+              <button class="btn btn-primary mt-3" onclick="closeModal()">Tutup</button>
+            </div>
+          </div>
+        `;
+        modal.style.display = "block";
+      }
+    }
+
+    function closeModal() {
+      document.getElementById("result-modal").style.display = "none";
+    }
+
+    function updateAll() {
+      if (AppState.savingsGoals.length === 0) return;
+      renderTabs();
+      updateSummary();
+      renderCalendar();
+      renderHistory();
+      
+      const deleteBtn = document.getElementById("delete-goal-btn");
+      if (deleteBtn) {
+        deleteBtn.style.display = AppState.savingsGoals.length > 1 ? "inline-block" : "none";
+      }
+    }
+
+    function updateSummary() {
+      const currentGoal = AppState.getCurrentGoal();
+      const savings = currentGoal.savings;
+      const total = savings.reduce((sum, s) => sum + s.amount, 0);
+      const target = currentGoal.target;
+      const remaining = Math.max(0, target - total);
+      
+      document.getElementById("total-amount").textContent = "Rp " + total.toLocaleString("id-ID");
+      document.getElementById("target-amount").textContent = "Rp " + target.toLocaleString("id-ID");
+      document.getElementById("remaining-amount").textContent = remaining > 0 ? `Sisa Rp ${remaining.toLocaleString("id-ID")}` : "Target tercapai! 🎉";
+
+      const percentage = Math.min(100, (total / target) * 100);
+      const starCount = Math.min(5, Math.floor(percentage / 20));
+      const stars = "⭐".repeat(starCount) + "☆".repeat(5 - starCount);
+      document.getElementById("stars-display").textContent = stars;
+      document.getElementById("progress-bar").style.width = percentage + "%";
+
+      let progressMsg = "";
+      if (starCount === 5) {
+        progressMsg = "🎉 Target tercapai!";
+      } else if (starCount >= 3) {
+        progressMsg = `${percentage.toFixed(1)}% - Hampir sampai!`;
+      } else if (starCount >= 1) {
+        progressMsg = `${percentage.toFixed(1)}% - Terus menabung!`;
+      } else {
+        progressMsg = `${percentage.toFixed(1)}% - Ayo mulai!`;
+      }
+      document.getElementById("progress-text").textContent = progressMsg;
+
+      const monthData = savings.filter(s => {
+        const d = new Date(s.date);
+        return d.getMonth() === AppState.currentMonth && d.getFullYear() === AppState.currentYear;
+      });
+
+      const savedDays = new Set(monthData.map(s => new Date(s.date).getDate()));
+      document.getElementById("saved-count").textContent = savedDays.size;
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("calendar-grid");
+      grid.innerHTML = "";
+
+      document.getElementById("current-month").textContent = `${AppState.monthNames[AppState.currentMonth]} ${AppState.currentYear}`;
+      const firstDay = new Date(AppState.currentYear, AppState.currentMonth, 1).getDay();
+      const daysInMonth = new Date(AppState.currentYear, AppState.currentMonth + 1, 0).getDate();
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      for (let i = 0; i < firstDay; i++) {
+        const empty = document.createElement("div");
+        empty.className = "calendar-day empty";
+        grid.appendChild(empty);
+      }
+
+      const savings = AppState.getCurrentGoal().savings;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const el = document.createElement("div");
+        el.className = "calendar-day";
+
+        const dateStr = `${AppState.currentYear}-${String(AppState.currentMonth + 1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
+        const cellDate = new Date(dateStr);
+        cellDate.setHours(0, 0, 0, 0);
+        
+        const dayData = savings.filter(s => s.date === dateStr);
+        const dayTotal = dayData.reduce((sum, s) => sum + s.amount, 0);
+
+        el.innerHTML = `<div>${day}</div>`;
+        
+        if (dayData.length > 0) {
+          // Sudah menabung - HIJAU
+          el.classList.add("saved");
+          el.innerHTML += `<div class="calendar-day-amount">Rp ${(dayTotal/1000).toFixed(0)}k</div>`;
+          el.setAttribute("title", `Sudah menabung: Rp ${dayTotal.toLocaleString("id-ID")}`);
+          el.style.cursor = "pointer";
+          el.onclick = () => {
+            showAlert(`${new Date(dateStr).toLocaleDateString("id-ID")}: Rp ${dayTotal.toLocaleString("id-ID")}`, "info");
+          };
+        } else if (cellDate > today) {
+          // Tanggal masa depan - ABU-ABU
+          el.classList.add("future");
+          el.setAttribute("title", "Tanggal belum tiba");
+        } else {
+          // Belum menabung (tanggal sudah lewat) - MERAH
+          el.classList.add("missed");
+          el.setAttribute("title", "Belum menabung di tanggal ini");
+        }
+
+        grid.appendChild(el);
+      }
+    }
+
+    function toggleHistorySort() {
+      AppState.sortDescending = !AppState.sortDescending;
+      const btn = document.getElementById("sort-btn");
+      btn.innerHTML = AppState.sortDescending 
+        ? '<i class="bi bi-sort-down"></i> Terbaru' 
+        : '<i class="bi bi-sort-up"></i> Terlama';
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("history-list");
+      const savings = AppState.getCurrentGoal().savings;
+      
+      if (savings.length === 0) {
+        list.innerHTML = `
+          <div class="text-center text-muted py-5">
+            <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+            <p class="mt-3">Belum ada riwayat tabungan</p>
+            <p class="small">Mulai menabung sekarang!</p>
+          </div>`;
+        return;
+      }
+
+      const sorted = [...savings].sort((a,b) => {
+        const dateA = new Date(a.date);
+        const dateB = new Date(b.date);
+        return AppState.sortDescending ? dateB - dateA : dateA - dateB;
+      });
+
+      list.innerHTML = sorted
+        .map(s => `
+          <div class="history-item">
+            <div style="flex: 1;">
+              <div class="d-flex align-items-center gap-2 mb-1">
+                <h6 class="m-0">${AppState.getCurrentGoal().goal}</h6>
+                <span class="badge bg-primary">${s.source}</span>
+              </div>
+              <p class="text-muted small m-0">
+                <i class="bi bi-calendar"></i> ${new Date(s.date).toLocaleDateString("id-ID", { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              </p>
+              ${s.notes ? `<p class="text-muted small m-0 mt-1"><i class="bi bi-chat-left-text"></i> ${s.notes}</p>` : ''}
+            </div>
+            <div class="d-flex align-items-center gap-2">
+              <div class="history-amount">Rp ${s.amount.toLocaleString("id-ID")}</div>
+              <button class="btn-delete" onclick="deleteSaving(${s.id})" aria-label="Hapus tabungan">
+                <i class="bi bi-trash"></i>
+              </button>
+            </div>
+          </div>
+        `).join("");
+    }
+
+    function deleteSaving(id) {
+      const confirmDelete = confirm("Hapus catatan tabungan ini?");
+      if (!confirmDelete) return;
+
+      AppState.getCurrentGoal().savings = AppState.getCurrentGoal().savings.filter(s => s.id !== id);
+      AppState.saveToStorage();
+      showAlert("Tabungan berhasil dihapus", "info");
+      updateAll();
+    }
+
+    function exportData() {
+      const data = {
+        exportDate: new Date().toISOString(),
+        goals: AppState.savingsGoals
+      };
+      
+      const json = JSON.stringify(data, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tabungan-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      
+      showAlert("Data berhasil di-export!", "success");
+    }
+
+    document.getElementById("prev-month").onclick = () => {
+      AppState.currentMonth--;
+      if (AppState.currentMonth < 0) { 
+        AppState.currentMonth = 11; 
+        AppState.currentYear--; 
+      }
+      updateAll();
+    };
+
+    document.getElementById("next-month").onclick = () => {
+      AppState.currentMonth++;
+      if (AppState.currentMonth > 11) { 
+        AppState.currentMonth = 0; 
+        AppState.currentYear++; 
+      }
+      updateAll();
+    };
+  </script>
+</body>
+</html>
